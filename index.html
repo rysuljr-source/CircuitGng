@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RLC Oscilloscope - Rysul</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      background-color: #0f172a;
+      color: #f1f5f9;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 12px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    header h1 {
+      font-size: 1.3rem;
+      color: #38bdf8;
+    }
+
+    header p {
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 650px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .label-title {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .btn-row:last-child {
+      margin-bottom: 0;
+    }
+
+    button {
+      flex: 1;
+      padding: 9px 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+
+    button.probe-active {
+      background: #059669;
+      border-color: #34d399;
+      color: #ffffff;
+    }
+
+    /* Oscilloscope Screen */
+    .scope-box {
+      background: #020617;
+      border: 2px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 250px;
+    }
+
+    .probe-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      background: #0f172a;
+      font-size: 0.8rem;
+      border-top: 1px solid #1e293b;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    /* Readouts */
+    .readouts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+
+    .readout-card {
+      background: #0f172a;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+
+    .readout-card small {
+      display: block;
+      font-size: 0.7rem;
+      color: #94a3b8;
+    }
+
+    .readout-card strong {
+      font-size: 0.95rem;
+      color: #34d399;
+    }
+
+    /* Sliders */
+    .slider-item {
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      margin-bottom: 8px;
+    }
+
+    .slider-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      margin-bottom: 5px;
+    }
+
+    .slider-top span:last-child {
+      color: #38bdf8;
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    footer {
+      margin-top: 16px;
+      margin-bottom: 10px;
+      font-size: 0.85rem;
+      color: #94a3b8;
+      text-align: center;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>⚡ RC / RL / RLC Oscilloscope</h1>
+    <p>2-Probe Live Waveform Simulator</p>
+  </header>
+
+  <div class="container">
+
+    <!-- Circuit & Probe Selection -->
+    <div class="box">
+      <div class="label-title">1. Select Circuit</div>
+      <div class="btn-row" id="circuitBtns">
+        <button class="active" data-val="RC">RC Circuit</button>
+        <button data-val="RL">RL Circuit</button>
+        <button data-val="RLC">RLC Circuit</button>
+      </div>
+
+      <div class="label-title">2. Probe 2 (Output) Across</div>
+      <div class="btn-row" id="probeBtns"></div>
+
+      <div class="label-title">3. Input Wave Type (Probe 1)</div>
+      <div class="btn-row" id="waveBtns">
+        <button class="active" data-val="sine">〰️ Sine Wave</button>
+        <button data-val="square">⎍ Square Wave</button>
+      </div>
+    </div>
+
+    <!-- Oscilloscope Screen -->
+    <div class="box" style="padding: 8px;">
+      <div class="scope-box">
+        <canvas id="scope"></canvas>
+        <div class="probe-bar">
+          <div>
+            <span style="margin-right: 12px;"><span class="dot" style="background:#facc15;"></span>Probe 1: Input (Vin)</span>
+            <span><span class="dot" style="background:#22d3ee;"></span>Probe 2: <strong id="probeLabel">Vc</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Values -->
+    <div class="box">
+      <div class="readouts">
+        <div class="readout-card">
+          <small>Input Peak (P1)</small>
+          <strong id="outVin">10.0 V</strong>
+        </div>
+        <div class="readout-card">
+          <small id="outLabel">Output Peak (P2)</small>
+          <strong id="outVout">0.0 V</strong>
+        </div>
+        <div class="readout-card">
+          <small id="extraLabel">Phase Shift</small>
+          <strong id="outExtra">0°</strong>
+        </div>
+      </div>
+    </div>
+
+    <!-- Component Sliders -->
+    <div class="box">
+      <div class="label-title">Component Controls</div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <span>Resistor (R)</span>
+          <span id="txtR">1000 Ω</span>
+        </div>
+        <input type="range" id="inR" min="50" max="5000" step="50" value="1000" />
+      </div>
+
+      <div class="slider-item" id="boxC">
+        <div class="slider-top">
+          <span>Capacitor (C)</span>
+          <span id="txtC">2.0 µF</span>
+        </div>
+        <input type="range" id="inC" min="0.1" max="20" step="0.1" value="2.0" />
+      </div>
+
+      <div class="slider-item hidden" id="boxL">
+        <div class="slider-top">
+          <span>Inductor (L)</span>
+          <span id="txtL">200 mH</span>
+        </div>
+        <input type="range" id="inL" min="10" max="1000" step="10" value="200" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <span>Frequency (f)</span>
+          <span id="txtF">100 Hz</span>
+        </div>
+        <input type="range" id="inF" min="10" max="1000" step="10" value="100" />
+      </div>
+
+      <div class="slider-item">
+        <div class="slider-top">
+          <span>Input Voltage (Vin)</span>
+          <span id="txtV">10 V</span>
+        </div>
+        <input type="range" id="inV" min="1" max="20" step="1" value="10" />
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    Developed by Rysul
+  </footer>
+
+  <script>
+    let circuit = 'RC';
+    let probe = 'C';
+    let wave = 'sine';
+
+    const canvas = document.getElementById('scope');
+    const ctx = canvas.getContext('2d');
+    const probeBtns = document.getElementById('probeBtns');
+    const probeLabel = document.getElementById('probeLabel');
+
+    const inR = document.getElementById('inR');
+    const inC = document.getElementById('inC');
+    const inL = document.getElementById('inL');
+    const inF = document.getElementById('inF');
+    const inV = document.getElementById('inV');
+
+    const boxC = document.getElementById('boxC');
+    const boxL = document.getElementById('boxL');
+
+    // Circuit buttons
+    document.querySelectorAll('#circuitBtns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#circuitBtns button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        circuit = btn.dataset.val;
+        updateUI();
+        draw();
+      });
+    });
+
+    // Wave buttons
+    document.querySelectorAll('#waveBtns button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#waveBtns button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        wave = btn.dataset.val;
+        draw();
+      });
+    });
+
+    // Sliders
+    [inR, inC, inL, inF, inV].forEach(el => el.addEventListener('input', draw));
+
+    function updateUI() {
+      boxC.classList.toggle('hidden', circuit === 'RL');
+      boxL.classList.toggle('hidden', circuit === 'RC');
+
+      let options = [];
+      if (circuit === 'RC') options = [{ id: 'R', text: 'Across R (Vr)' }, { id: 'C', text: 'Across C (Vc)' }];
+      if (circuit === 'RL') options = [{ id: 'R', text: 'Across R (Vr)' }, { id: 'L', text: 'Across L (Vl)' }];
+      if (circuit === 'RLC') options = [{ id: 'R', text: 'Across R' }, { id: 'L', text: 'Across L' }, { id: 'C', text: 'Across C' }];
+
+      if (!options.some(o => o.id === probe)) probe = options[options.length - 1].id;
+
+      probeBtns.innerHTML = '';
+      options.forEach(o => {
+        const b = document.createElement('button');
+        b.textContent = o.text;
+        if (o.id === probe) b.className = 'probe-active';
+        b.addEventListener('click', () => {
+          probe = o.id;
+          updateUI();
+          draw();
+        });
+        probeBtns.appendChild(b);
+      });
+    }
+
+    function draw() {
+      const R = parseFloat(inR.value);
+      const C = parseFloat(inC.value) * 1e-6;
+      const L = parseFloat(inL.value) * 1e-3;
+      const f = parseFloat(inF.value);
+      const Vp = parseFloat(inV.value);
+
+      document.getElementById('txtR').textContent = `${R} Ω`;
+      document.getElementById('txtC').textContent = `${parseFloat(inC.value).toFixed(1)} µF`;
+      document.getElementById('txtL').textContent = `${parseFloat(inL.value)} mH`;
+      document.getElementById('txtF').textContent = `${f} Hz`;
+      document.getElementById('txtV').textContent = `${Vp} V`;
+      probeLabel.textContent = `V${probe.toLowerCase()} (Across ${probe})`;
+
+      const samples = 600;
+      const cycles = 2.5;
+      const T = 1 / f;
+      const dt = (cycles * T) / samples;
+      const w = 2 * Math.PI * f;
+
+      const vinArr = new Float32Array(samples);
+      const voutArr = new Float32Array(samples);
+      let outPeak = 0;
+      let phaseDeg = 0;
+
+      if (wave === 'sine') {
+        const XL = (circuit === 'RL' || circuit === 'RLC') ? w * L : 0;
+        const XC = (circuit === 'RC' || circuit === 'RLC') ? 1 / (w * C) : 0;
+        const Z = Math.hypot(R, XL - XC);
+        const phiZ = Math.atan2(XL - XC, R);
+        const Ip = Vp / Z;
+
+        let outPhase = 0;
+        if (probe === 'R') { outPeak = Ip * R; outPhase = -phiZ; }
+        else if (probe === 'L') { outPeak = Ip * XL; outPhase = -phiZ + Math.PI / 2; }
+        else { outPeak = Ip * XC; outPhase = -phiZ - Math.PI / 2; }
+
+        phaseDeg = (outPhase * 180) / Math.PI;
+        for (let i = 0; i < samples; i++) {
+          const t = i * dt;
+          vinArr[i] = Vp * Math.sin(w * t);
+          voutArr[i] = outPeak * Math.sin(w * t + outPhase);
+        }
+
+        document.getElementById('extraLabel').textContent = 'Phase Shift';
+        document.getElementById('outExtra').textContent = `${phaseDeg.toFixed(1)}°`;
+      } else {
+        // Square wave transient steady-state
+        const warmup = Math.round((3 * T) / dt);
+        let vc = 0, curr = 0, prevVin = Vp;
+
+        const step = (vin) => {
+          let vr = 0, vl = 0;
+          if (circuit === 'RC') {
+            vc = vin + (vc - vin) * Math.exp(-dt / (R * C));
+            vr = vin - vc;
+          } else if (circuit === 'RL') {
+            curr = (vin / R) + (curr - vin / R) * Math.exp((-dt * R) / L);
+            vr = curr * R;
+            vl = vin - vr;
+          } else {
+            const a = dt / (2 * L), b = dt / (2 * C);
+            const nextCurr = (curr * (1 - a * R - a * b) + a * (vin + prevVin - 2 * vc)) / (1 + a * R + a * b);
+            vc = vc + b * (nextCurr + curr);
+            curr = nextCurr;
+            vr = curr * R;
+            vl = vin - vr - vc;
+          }
+          prevVin = vin;
+          return probe === 'R' ? vr : probe === 'C' ? vc : vl;
+        };
+
+        for (let i = 0; i < warmup; i++) {
+          const vin = (((i * dt) % T) < T / 2) ? Vp : -Vp;
+          step(vin);
+        }
+        for (let i = 0; i < samples; i++) {
+          const t = (warmup + i) * dt;
+          const vin = ((t % T) < T / 2) ? Vp : -Vp;
+          const vout = step(vin);
+          vinArr[i] = vin;
+          voutArr[i] = vout;
+          if (Math.abs(vout) > outPeak) outPeak = Math.abs(vout);
+        }
+
+        if (circuit === 'RLC') {
+          const fr = 1 / (2 * Math.PI * Math.sqrt(L * C));
+          document.getElementById('extraLabel').textContent = 'Resonant (fr)';
+          document.getElementById('outExtra').textContent = `${fr.toFixed(1)} Hz`;
+        } else {
+          const tau = circuit === 'RC' ? R * C * 1000 : (L / R) * 1000;
+          document.getElementById('extraLabel').textContent = 'Time Const (τ)';
+          document.getElementById('outExtra').textContent = `${tau.toFixed(2)} ms`;
+        }
+      }
+
+      document.getElementById('outVin').textContent = `${Vp.toFixed(1)} V`;
+      document.getElementById('outLabel').textContent = `V${probe.toLowerCase()} Peak (P2)`;
+      document.getElementById('outVout').textContent = `${outPeak.toFixed(2)} V`;
+
+      // Canvas setup
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width, H = rect.height, midY = H / 2;
+
+      ctx.fillStyle = '#020617';
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid lines
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 10; i++) {
+        ctx.beginPath(); ctx.moveTo((W / 10) * i, 0); ctx.lineTo((W / 10) * i, H); ctx.stroke();
+      }
+      for (let j = 1; j < 8; j++) {
+        ctx.beginPath(); ctx.moveTo(0, (H / 8) * j); ctx.lineTo(W, (H / 8) * j); ctx.stroke();
+      }
+
+      // Zero axis
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(W, midY); ctx.stroke();
+
+      const maxScale = Math.max(Vp, outPeak, 1) * 1.2;
+      const yScale = (H / 2) / maxScale;
+
+      // Probe 1 (Input - Yellow)
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < samples; i++) {
+        const x = (i / (samples - 1)) * W;
+        const y = midY - vinArr[i] * yScale;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Probe 2 (Output - Cyan)
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i < samples; i++) {
+        const x = (i / (samples - 1)) * W;
+        const y = midY - voutArr[i] * yScale;
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    updateUI();
+    draw();
+    window.addEventListener('resize', draw);
+  </script>
+</body>
+</html>
